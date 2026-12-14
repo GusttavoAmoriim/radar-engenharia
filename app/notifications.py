@@ -4,6 +4,7 @@ dispatch() sends pending alerts and marks them as notified only when a channel a
 send_test() sends one fixed message through the same channels and never touches alerts.
 """
 
+import logging
 import smtplib
 from email.message import EmailMessage
 
@@ -11,6 +12,8 @@ import requests
 
 from . import config, database
 from . import repository as repo
+
+LOG = logging.getLogger('radar.notifications')
 
 
 def _email(subject, body):
@@ -40,23 +43,42 @@ def _telegram(text):
         return False
     # Telegram API text limit 4096; transmit chunks preserving boundaries.
     for i in range(0, len(text), 3800):
-        resp = requests.post(
-            'https://api.telegram.org/bot' + token + '/sendMessage',
-            json={'chat_id': chat, 'text': text[i : i + 3800], 'disable_web_page_preview': True},
-            timeout=20,
-        )
-        resp.raise_for_status()
+        try:
+            resp = requests.post(
+                'https://api.telegram.org/bot' + token + '/sendMessage',
+                json={'chat_id': chat, 'text': text[i : i + 3800], 'disable_web_page_preview': True},
+                timeout=20,
+            )
+            resp.raise_for_status()
+        except requests.RequestException as err:
+            status = getattr(getattr(err, 'response', None), 'status_code', None)
+            detail = (
+                f'Telegram recusou ({status})'
+                if status
+                else f'falha de rede ao falar com o Telegram ({type(err).__name__})'
+            )
+            raise RuntimeError(detail) from None
     return True
 
 
-def _deliver(title, lines, subject):
+def _deliver(title, lines, subject, *, tolerant=False):
     """Send through every configured channel. Returns the channels that accepted the message."""
     sent_to = []
     body = f'{title}\n\n' + '\n\n'.join(lines)
-    if _email(subject, body):
-        sent_to.append('email')
-    if _telegram(f'🔔 {title}\n\n' + '\n\n'.join(lines)):
-        sent_to.append('telegram')
+    channels = (
+        ('email', lambda: _email(subject, body)),
+        ('telegram', lambda: _telegram(f'🔔 {title}\n\n' + '\n\n'.join(lines))),
+    )
+    for name, send in channels:
+        if not tolerant:
+            if send():
+                sent_to.append(name)
+            continue
+        try:
+            if send():
+                sent_to.append(name)
+        except Exception as err:
+            LOG.warning('Falha ao enviar aviso via %s: %s', name, err)
     return sent_to
 
 
@@ -82,6 +104,7 @@ def dispatch():
         f'{config.app_name()} — alertas pendentes',
         lines,
         f'[{config.app_name()}] {len(pending)} aviso(s) de concurso',
+        tolerant=True,
     )
     if sent_to:
         with database.DB_LOCK, database.connection() as db:

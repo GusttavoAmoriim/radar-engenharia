@@ -123,7 +123,16 @@ def fetch_one(oid):
 def query_opportunities(include_dismissed=True):
     with database.connection() as db:
         rows = db.execute('SELECT * FROM opportunities').fetchall()
-    result = [status_rules.present(attach_proof(dict(r))) for r in rows if include_dismissed or not r['dismissed']]
+        proofs = {r['opportunity_id']: r for r in db.execute('SELECT * FROM notice_evidence').fetchall()}
+        checks = {
+            r['key']: r['value']
+            for r in db.execute("SELECT key, value FROM app_settings WHERE key LIKE 'verify:%'").fetchall()
+        }
+    result = [
+        status_rules.present(_apply_proof(dict(r), proofs.get(r['id']), checks.get(f'verify:{r["id"]}')))
+        for r in rows
+        if include_dismissed or not r['dismissed']
+    ]
     return sorted(
         result,
         key=lambda r: (
@@ -272,19 +281,23 @@ def get_alerts(limit=100):
         return [dict(r) for r in db.execute('SELECT * FROM alerts ORDER BY id DESC LIMIT ?', (limit,))]
 
 
-def attach_proof(item):
-    with database.connection() as db:
-        row = db.execute('SELECT * FROM notice_evidence WHERE opportunity_id=?', (item['id'],)).fetchone()
+def _apply_proof(item, row, last_check_raw):
     item['document_verified'] = bool(row)
     item['salary_verified'] = bool(row and row['validated_salary'])
     item['proof'] = (
         {k: row[k] for k in ('notice_url', 'sha256', 'checked_at', 'role_excerpt', 'validated_dates')} if row else None
     )
     try:
-        item['last_check'] = json.loads(kv.get(f'verify:{item["id"]}') or 'null')
+        item['last_check'] = json.loads(last_check_raw or 'null')
     except ValueError:
         item['last_check'] = None
     return item
+
+
+def attach_proof(item):
+    with database.connection() as db:
+        row = db.execute('SELECT * FROM notice_evidence WHERE opportunity_id=?', (item['id'],)).fetchone()
+    return _apply_proof(item, row, kv.get(f'verify:{item["id"]}'))
 
 
 def record_proof(oid, proof, details):

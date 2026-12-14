@@ -1,3 +1,5 @@
+import pytest
+import requests
 from fastapi.testclient import TestClient
 
 from app import database, notifications, repository
@@ -62,3 +64,47 @@ def test_api_refuses_test_without_channels(monkeypatch):
         r = cli.post('/api/notifications/test', json={}, headers=h)
         assert r.status_code == 422
         assert 'Nenhum canal' in r.json()['detail']
+
+
+def test_telegram_errors_never_expose_bot_token(monkeypatch):
+    clear_channels(monkeypatch)
+    secret = '999999:SUPER_SECRET_BOT_TOKEN'
+    monkeypatch.setenv('TELEGRAM_BOT_TOKEN', secret)
+    monkeypatch.setenv('TELEGRAM_CHAT_ID', '42')
+
+    def fail_http(url, json=None, timeout=None):
+        resp = requests.Response()
+        resp.status_code = 401
+        resp.url = url
+        raise requests.HTTPError(f'401 Client Error for url: {url}', response=resp)
+
+    monkeypatch.setattr(notifications.requests, 'post', fail_http)
+    with pytest.raises(RuntimeError) as exc_http:
+        notifications.send_test()
+    assert secret not in str(exc_http.value)
+    assert '401' in str(exc_http.value)
+
+    def fail_net(url, json=None, timeout=None):
+        raise requests.ConnectionError(f'Failed to connect to {url}')
+
+    monkeypatch.setattr(notifications.requests, 'post', fail_net)
+    with pytest.raises(RuntimeError) as exc_net:
+        notifications.send_test()
+    assert secret not in str(exc_net.value)
+
+
+def test_dispatch_continues_to_telegram_when_email_fails(monkeypatch):
+    clear_channels(monkeypatch)
+    monkeypatch.setenv('TELEGRAM_BOT_TOKEN', '123:TEST')
+    monkeypatch.setenv('TELEGRAM_CHAT_ID', '42')
+    recorder = Recorder()
+    monkeypatch.setattr(notifications.requests, 'post', recorder)
+    monkeypatch.setattr(notifications, '_email', lambda *a: (_ for _ in ()).throw(OSError('SMTP indisponível')))
+    repository.add_alert('test-email-fail-key', 'info', 'Aviso com fallback para Telegram')
+
+    result = notifications.dispatch()
+
+    assert result['channels'] == ['telegram']
+    assert result['sent'] >= 1
+    with database.connection() as db:
+        assert db.execute("SELECT notified FROM alerts WHERE unique_key='test-email-fail-key'").fetchone()[0] == 1
