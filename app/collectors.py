@@ -30,6 +30,10 @@ def hrefs(html, base):
         if not evidence.official_url(url):
             continue
         text = ' '.join(a.stripped_strings).strip()[:300]
+        if not text and urlparse(url).path.lower().endswith('.pdf'):
+            parent = a.find_parent(['tr', 'li', 'div', 'p'])
+            if parent:
+                text = ' '.join(parent.stripped_strings).strip()[:300]
         if urlparse(url).fragment:
             url = url.split('#', 1)[0]
         yield text, url
@@ -119,7 +123,9 @@ def notice_anchor(text, url):
     if 'edital' in q and any(w in q for w in ('abertura', '01/', '1/', 'nº 1', 'n. 1', 'edital')):
         return True
     # Cebraspe publishes PDFs with hashed names; the link text says "ED 1 ... ABERTURA".
-    return path.endswith('.pdf') and bool('edital' in path or re.search(r'\bed\.?\s*0?1\b', q) or 'abertura' in q)
+    return path.endswith('.pdf') and bool(
+        'edital' in path or 'arquivos_concurso' in path or re.search(r'\bed\.?\s*0?1\b', q) or 'abertura' in q
+    )
 
 
 def scan_source(source, session=None):

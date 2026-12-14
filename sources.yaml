@@ -47,6 +47,11 @@ sources:
     url: https://www.gov.br/dnit/pt-br/acesso-a-informacao/servidores/concurso-publico
     mode: watch
     agency: DNIT
+  - name: SEAD/MA — concursos
+    url: https://www.sead.ma.gov.br/concursos?/2026
+    mode: details
+    uf: MA
+    agency: SEAD/MA
   # Cebraspe lista cada concurso em uma página própria. Para acompanhar um (por exemplo, o de uma prefeitura),
   # acrescente a página dele com mode: details e troque enabled para true.
   - name: Cebraspe — concursos

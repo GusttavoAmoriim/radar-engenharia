@@ -31,6 +31,19 @@ def test_html_has_only_allowed_links():
     assert list(collectors.hrefs(html, 'https://www.vunesp.com.br')) == [('IT', 'https://www.vunesp.com.br/CMIH2601')]
 
 
+def test_sead_ma_icon_pdf_link_uses_row_text():
+    html = (
+        '<tr><td>35 2026 Pericia Oficial MA 26</td>'
+        '<td><a href="../arquivos_concurso/1784838426.pdf"><img src="pdf.png"></a></td></tr>'
+        '<tr><td>41 2026 Edital de Retificação Nº 2</td>'
+        '<td><a href="../arquivos_concurso/1784917820.pdf"><img src="pdf.png"></a></td></tr>'
+    )
+    links = list(collectors.hrefs(html, 'https://www.sead.ma.gov.br/concursos?/2026'))
+    assert [u for t, u in links if collectors.notice_anchor(t, u)] == [
+        'https://www.sead.ma.gov.br/arquivos_concurso/1784838426.pdf'
+    ]
+
+
 def test_worker_slot_time():
     assert slot(datetime(2026, 10, 16, 0, 0)) == '2026-10-16:0'
     assert slot(datetime(2026, 10, 16, 2, 59)) == '2026-10-16:0'
