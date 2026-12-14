@@ -344,7 +344,13 @@ def monitor_changes(page, changes):
              ON CONFLICT(page_url) DO UPDATE SET document_links=excluded.document_links,checked_at=excluded.checked_at""",
             (page, links, clock.now()),
         )
+        tracked = False
         if fresh:
+            tracked = bool(
+                db.execute(
+                    'SELECT 1 FROM opportunities WHERE official_url=? AND dismissed=0 LIMIT 1', (page,)
+                ).fetchone()
+            )
             records = db.execute(
                 """SELECT o.id FROM opportunities o JOIN notice_evidence p ON p.opportunity_id=o.id
                                      WHERE o.official_url=?""",
@@ -354,7 +360,7 @@ def monitor_changes(page, changes):
                 db.execute('DELETE FROM notice_evidence WHERE opportunity_id=?', (rec['id'],))
                 db.execute("UPDATE opportunities SET reviewed=0,confidence='discovery' WHERE id=?", (rec['id'],))
         db.commit()
-    if fresh:
+    if fresh and tracked:
         repo.add_alert(
             'retification:' + hashlib.sha256((page + links).encode()).hexdigest(),
             'site_changed',

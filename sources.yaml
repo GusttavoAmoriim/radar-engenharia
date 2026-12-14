@@ -17,6 +17,7 @@ sources:
     agency: FGV
   - name: Fundação Carlos Chagas
     url: https://www.concursosfcc.com.br/
+    enabled: false
     agency: FCC
   - name: IBAM — editais
     url: https://www.ibam-concursos.org.br/
@@ -39,12 +40,12 @@ sources:
     agency: IFMA
   - name: UFMA — editais (PROGEP)
     url: https://portalpadrao.ufma.br/progep
-    mode: details
+    mode: watch
     uf: MA
     agency: UFMA
   - name: DNIT — concurso público
     url: https://www.gov.br/dnit/pt-br/acesso-a-informacao/servidores/concurso-publico
-    mode: details
+    mode: watch
     agency: DNIT
   # Cebraspe lista cada concurso em uma página própria. Para acompanhar um (por exemplo, o de uma prefeitura),
   # acrescente a página dele com mode: details e troque enabled para true.

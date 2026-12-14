@@ -89,7 +89,10 @@ def _obsolete(alert):
 
 def dispatch():
     with database.connection() as db:
-        pending = [dict(r) for r in db.execute('SELECT * FROM alerts WHERE notified=0 ORDER BY id LIMIT 100')]
+        pending = [
+            dict(r)
+            for r in db.execute("SELECT * FROM alerts WHERE notified=0 AND kind <> 'coverage' ORDER BY id LIMIT 100")
+        ]
     stale = [a for a in pending if _obsolete(a)]
     if stale:
         # Found and then discarded (old contest, ranking list, closed registration): not worth a message.

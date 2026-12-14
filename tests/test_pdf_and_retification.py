@@ -66,3 +66,13 @@ def test_new_retification_revokes_previous_proof():
     )
     assert not repo.fetch_one(eid)['document_verified']
     assert any('retificação' in x['text'] for x in repo.get_alerts())
+
+
+def test_retification_ignored_for_non_engineering_pages():
+    url = 'https://conhecimento.fgv.br/concursos/tjrsjuiz26'
+    assert collectors.monitor_changes(url, [('Retificacao 01', url + '/ret1.pdf')]) == 0
+    assert (
+        collectors.monitor_changes(url, [('Retificacao 01', url + '/ret1.pdf'), ('Retificacao 02', url + '/ret2.pdf')])
+        == 1
+    )
+    assert not any(url in x['text'] for x in repo.get_alerts())

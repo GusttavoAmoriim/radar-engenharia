@@ -108,3 +108,17 @@ def test_dispatch_continues_to_telegram_when_email_fails(monkeypatch):
     assert result['sent'] >= 1
     with database.connection() as db:
         assert db.execute("SELECT notified FROM alerts WHERE unique_key='test-email-fail-key'").fetchone()[0] == 1
+
+
+def test_dispatch_skips_coverage_alerts(monkeypatch):
+    clear_channels(monkeypatch)
+    monkeypatch.setenv('TELEGRAM_BOT_TOKEN', '123:TEST')
+    monkeypatch.setenv('TELEGRAM_CHAT_ID', '42')
+    recorder = Recorder()
+    monkeypatch.setattr(notifications.requests, 'post', recorder)
+    repository.add_alert('test-coverage-key', 'coverage', '8/10 fontes oficiais falharam.')
+
+    result = notifications.dispatch()
+
+    assert result['sent'] == 0
+    assert recorder.sent == []
