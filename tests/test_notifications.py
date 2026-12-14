@@ -122,3 +122,14 @@ def test_dispatch_skips_coverage_alerts(monkeypatch):
 
     assert result['sent'] == 0
     assert recorder.sent == []
+
+
+def test_telegram_includes_public_url_when_configured(monkeypatch):
+    clear_channels(monkeypatch)
+    monkeypatch.setenv('TELEGRAM_BOT_TOKEN', '123:TEST')
+    monkeypatch.setenv('TELEGRAM_CHAT_ID', '42')
+    monkeypatch.setenv('RADAR_PUBLIC_URL', 'https://gusttavoamoriim.github.io/radar-engenharia/')
+    recorder = Recorder()
+    monkeypatch.setattr(notifications.requests, 'post', recorder)
+    notifications.send_test()
+    assert 'https://gusttavoamoriim.github.io/radar-engenharia/' in recorder.sent[0]

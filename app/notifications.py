@@ -64,10 +64,12 @@ def _telegram(text):
 def _deliver(title, lines, subject, *, tolerant=False):
     """Send through every configured channel. Returns the channels that accepted the message."""
     sent_to = []
-    body = f'{title}\n\n' + '\n\n'.join(lines)
+    extra = [f'Lista completa: {config.public_url()}'] if config.public_url() else []
+    full_lines = [*lines, *extra]
+    body = f'{title}\n\n' + '\n\n'.join(full_lines)
     channels = (
         ('email', lambda: _email(subject, body)),
-        ('telegram', lambda: _telegram(f'🔔 {title}\n\n' + '\n\n'.join(lines))),
+        ('telegram', lambda: _telegram(f'🔔 {title}\n\n' + '\n\n'.join(full_lines))),
     )
     for name, send in channels:
         if not tolerant:

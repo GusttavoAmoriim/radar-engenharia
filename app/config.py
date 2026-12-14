@@ -49,6 +49,12 @@ def app_name():
     return os.getenv('RADAR_APP_NAME', '').strip()[:60] or 'Radar Engenharia'
 
 
+def public_url():
+    """Optional public page URL appended to external notifications (RADAR_PUBLIC_URL)."""
+    url = os.getenv('RADAR_PUBLIC_URL', '').strip()
+    return url if url.startswith(('https://', 'http://')) else ''
+
+
 def default_uf():
     """Two-letter state (UF) preselected in the public list; empty = all of Brazil (RADAR_DEFAULT_UF)."""
     value = os.getenv('RADAR_DEFAULT_UF', '').strip().upper()

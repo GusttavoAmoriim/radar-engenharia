@@ -3,7 +3,7 @@
 import html
 from datetime import datetime
 
-from . import clock, config
+from . import clock, config, sources
 from . import repository as repo
 
 STATUS = {
@@ -72,7 +72,11 @@ def card(item):
 def build():
     items = [i for i in repo.query_opportunities(include_dismissed=False) if i['status'] != 'closed']
     health = repo.source_health()
-    problems = sum(1 for h in health if h.get('error'))
+    try:
+        active_names = {s.name for s in sources.active()}
+    except sources.SourceError:
+        active_names = None
+    problems = sum(1 for h in health if h.get('error') and (active_names is None or h.get('source') in active_names))
     now = datetime.now(clock.TZ).strftime('%d/%m/%Y %H:%M')
     name = esc(config.app_name())
     cards = ''.join(card(i) for i in items) or '<p class="empty">Nenhum concurso de engenharia aberto no momento.</p>'
